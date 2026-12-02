@@ -1,11 +1,62 @@
 // Verificación puntual de que Nemotron VL recibe una imagen real.
 // No forma parte de `npm run check`: consume cuota y requiere autorización.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, accessSync, constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { logVision, redactSensitive } from './vision-cache.mjs';
+
+/**
+ * Resuelve un ejecutable sin depender de que el nombre desnudo exista en el
+ * CWD. Si `name` contiene `/` se comprueba tal cual; si no, se recorre
+ * `pathString` como hace el shell. Exportada para probarla de forma
+ * determinista (sin tocar el PATH real del proceso).
+ * @param {string} name
+ * @param {string} [pathString]
+ * @returns {string|null}
+ */
+export function findExecutable(name, pathString = process.env.PATH || '') {
+  if (!name) return null;
+  if (name.includes('/')) {
+    try {
+      if (!statSync(name).isFile()) return null;
+      accessSync(name, constants.X_OK);
+      return name;
+    } catch {
+      return null;
+    }
+  }
+  for (const dir of String(pathString).split(':')) {
+    if (!dir) continue;
+    const candidate = join(dir, name);
+    try {
+      if (!statSync(candidate).isFile()) continue;
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // No existe o no es ejecutable en este directorio: siguiente entrada.
+    }
+  }
+  return null;
+}
+
+/**
+ * Localiza el binario de OpenCode con la misma precedencia que `resolve.sh`:
+ * `OPENCODE_BIN` explícito, luego `PATH` y, por último, la ruta de instalación
+ * habitual del usuario. Devuelve `null` si no hay ninguno ejecutable.
+ * @param {{env?: Record<string, string|undefined>}} [options]
+ * @returns {string|null}
+ */
+export function resolveOpenCode(options = {}) {
+  const env = options.env || process.env;
+  const explicit = env.OPENCODE_BIN;
+  if (explicit) return findExecutable(explicit, env.PATH || '');
+  const fromPath = findExecutable('opencode', env.PATH || '');
+  if (fromPath) return fromPath;
+  if (!env.HOME) return null;
+  return findExecutable(join(env.HOME, '.opencode', 'bin', 'opencode'), env.PATH || '');
+}
 
 /** Extrae solo las partes de texto de la salida JSON de `opencode run`. */
 export function extractText(stdout) {
@@ -47,16 +98,15 @@ function main() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const model = process.env.EXAM_VISION_MODEL || 'opencode/nemotron-3.5-super-vl-free';
   const image = resolve(process.env.EXAM_VISION_IMAGE || join(root, 'simulators', 'assets', 'diagram.png'));
-  const opencode = process.env.OPENCODE_BIN
-    || (existsSync('/home/jcherre/.opencode/bin/opencode') ? '/home/jcherre/.opencode/bin/opencode' : 'opencode');
+  const opencode = resolveOpenCode();
 
   if (!existsSync(image)) {
     console.error('[FAIL] No existe la imagen de control:', image);
     process.exitCode = 1;
     return;
   }
-  if (!existsSync(opencode)) {
-    console.error('[FAIL] No encuentro el ejecutable de OpenCode:', opencode);
+  if (!opencode) {
+    console.error('[FAIL] No encuentro el ejecutable de OpenCode en OPENCODE_BIN, PATH ni ~/.opencode/bin.');
     process.exitCode = 1;
     return;
   }

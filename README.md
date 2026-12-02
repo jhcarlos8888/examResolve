@@ -227,7 +227,7 @@ npm run vision:model   # Comprobación puntual de Nemotron VL con imagen real (c
 npm run check          # Typecheck y todas las baterías locales
 ~~~
 
-**Qué cubren las pruebas:** radios, múltiples respuestas, selects, texto, iframes, SPA, imágenes raster, `<picture>`, SVG, canvas, imágenes dinámicas, decorativas e ilegibles, opciones con imagen, detección textual/visual, caché acotada, CDP, capturas en vivo, foco ajeno, ventana visible, persistencia tras matar el MCP y el protocolo MCP real. Son **126 aserciones funcionales** (59 + 7 + 12 + 28 + 20). **Qué NO cubren:** la exactitud de todos los modelos de IA, sus respuestas reales, las delegaciones en todas las plataformas ni los cambios de páginas ajenas. Probar primero con simuladores propios.
+**Qué cubren las pruebas:** radios, múltiples respuestas, selects, texto, iframes, SPA, imágenes raster, `<picture>`, SVG, canvas, imágenes dinámicas, decorativas e ilegibles, opciones con imagen, detección textual/visual, caché acotada, CDP, capturas en vivo, foco ajeno, ventana visible, persistencia tras matar el MCP y el protocolo MCP real. El total depende de la plataforma y del modo de navegador; `npm run check` informa los conteos de las suites ejecutadas. **Qué NO cubren:** la exactitud de todos los modelos de IA, sus respuestas reales, las delegaciones en todas las plataformas ni los cambios de páginas ajenas. Probar primero con simuladores propios.
 
 Para una prueba manual local, ejecuta en otra terminal:
 

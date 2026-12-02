@@ -2629,3 +2629,114 @@ OpenCode Software Factory.
 - Queda un directorio temporal `/tmp/examresolve-diag` de un diagnóstico manual
   (sesión ya cerrada); no contiene procesos ni se pudo borrar por permisos del
   entorno.
+
+## Ronda 5 (2026-12-02) — certificación focalizada sobre `95a60ab`
+
+Alcance: comprobar que las correcciones de la ronda 4 llegan al agente por la vía
+principal y que la detección visual no inventa resultados. Solo simuladores
+locales autorizados; sin exámenes académicos reales ni mecanismos de integridad.
+
+### Qué se verificó
+
+- **Estado Git:** `master` en `95a60ab4ae8429bcf3fe4b16ea59abb052f48a6e`
+  (`fix: validate browser session and visual detection on authorized local
+  fixtures`, 2026-12-02 13:07 -05:00). Al iniciar la ronda el árbol estaba
+  limpio; el único cambio de esta ronda es `scripts/cli-regression.mjs` y esta
+  sección de documentación.
+- **Contrato visual del prompt:** `scripts/resolve.sh:66` prescribe
+  `./scripts/vision-detect.sh --root "<selector del contenedor de la pregunta>"`,
+  el fallback `(root) => window.__examVisionDetect(root)` y la parada ante
+  `recommendedModel unknown`, `status ambiguous` o frames inaccesibles.
+  `scripts/cli-regression.mjs` comprueba esas cláusulas y rechaza cualquier
+  llamada `__examVisionDetect()` sin contenedor, no solo la cadena literal
+  antigua.
+- **Detección visual:** `npm run test:vision` — **52 OK, 0 fallos** (texto, PNG,
+  JPEG, `<picture>`, SVG, canvas, imagen dinámica, decorativa, ilegible, iframe
+  accesible, iframe aislado, dos preguntas visibles y confianza acotada).
+- **CLI y sesión:** `npm run test:cli` — **30 OK, 0 fallos**. `./scripts/brave-session.sh
+  status` devuelve la sesión manifestada como `running:true` y `verified:true`
+  sobre el perfil dedicado `runtime/brave-profile` y CDP en loopback.
+- **Aislamiento:** las dos ejecuciones de `npm run test:mcp` usan manifiesto y
+  perfil temporales; la sesión visible preexistente (pid 318902, puerto 46473)
+  siguió `verified:true` después de ambas, sin cambios de PID ni de endpoint.
+
+### Intermitencia de captura de Playwright MCP
+
+`npm run test:mcp` se ejecutó dos veces consecutivas: **13 OK, 0 fallos** en
+ambas, incluida «MCP captura imágenes». **No se reprodujo**. No se añadieron
+reintentos ni se relajó la aserción; el detalle del fallo conserva la respuesta
+del MCP para diagnosticar una próxima ocurrencia. La causa raíz queda no
+determinada.
+
+### Límites de esta evidencia
+
+- Escritorio **Wayland**: la independencia de foco no es acreditable aquí; el
+  test solo la exige en X11 con otra ventana realmente activa. No se declara
+  como éxito.
+- La delegación `exam-operator → exam-vision` sigue verificada por función,
+  simuladores e instrucciones, no por un turno LLM end-to-end.
+- `runtime/vision-log.jsonl` conserva una entrada antigua (15:23Z) con el stream
+  JSON redactado (`campo: "[redactado]"`); no contiene `sessionID`, `messageID`,
+  `snapshot` ni tokens `ses_`/`msg_`/`prt_`. Es residuo cosmético de datos de
+  `runtime/` (ignorado por Git), no una fuga de credenciales.
+- La batería completa `npm run check`, `npm run doctor` y `npm run vision:model`
+  corresponde al Tester de la ronda; aquí solo se ejecutaron las suites
+  focalizadas del cambio.
+
+## Ronda 6 (2026-12-02) — cierre de tres defectos menores
+
+Alcance: corregir únicamente los tres defectos menores que la revisión de la
+ronda 5 dejó abiertos, sin tocar la configuración de modelos, agentes ni el
+resto del árbol. Solo simuladores locales autorizados.
+
+### Cambios
+
+- **H2 · Clasificación duplicada de imágenes en iframes.** En
+  `scripts/vision-detect-page.js`, el barrido «fuera del contenedor» ya no
+  vuelve a recorrer los documentos que forman parte del ámbito analizado: se
+  calcula `scopedDocs` a partir de las regiones inspeccionadas y se omiten las
+  regiones cuyo documento ya se clasificó, salvo el documento del propio
+  contenedor (para seguir reportando como decorativo lo que está fuera de la
+  pregunta). Antes, una imagen dentro de un iframe anidado en la pregunta
+  aparecía a la vez en `relevant` y en `decorative` con motivo «fuera del
+  contenedor de la pregunta». Se sube `VERSION` a 3 también en
+  `scripts/vision-detect.mjs` (`VISUAL_DETECT_VERSION`) para que una pestaña
+  precargada con la v2 se reinjecte en el flujo `--current`.
+- **H4 · Resolución de OpenCode por `PATH`.** `scripts/vision-model-check.mjs`
+  incorpora `findExecutable(name, pathString)` y `resolveOpenCode()`: la
+  precedencia es `OPENCODE_BIN`, luego `PATH` recorrido como el shell y, por
+  último, `~/.opencode/bin/opencode`. Ya no se comprueba con `existsSync` un
+  nombre desnudo contra el CWD ni se depende de una ruta absoluta con el
+  nombre de usuario.
+- **H5 · Cobertura del prompt ante frames inaccesibles.** `scripts/cli-regression.mjs`
+  añade dos aserciones literales por muestra (`--semi`/`--auto`):
+  `frames inaccesibles` y el placeholder exacto
+  `--root "<selector del contenedor de la pregunta>"`. Eliminar esa cláusula
+  del prompt ya hace fallar la suite.
+- **Fixture nuevo:** `simulators/iframe-anidado.html` (sección `.q` con un
+  iframe same-origin dentro). `scripts/vision-regression.mjs` comprueba que un
+  elemento relevante del iframe no reaparezca como decorativo ni como fuera de
+  alcance.
+
+### Evidencia ejecutada por el Implementador (mínima, focalizada)
+
+| Comando | Resultado real |
+| --- | --- |
+| `npm run typecheck` | exit 0, sin errores |
+| `npm run test:cli` | 34 OK, 0 fallos |
+| `npm run test:vision` | 61 OK, 0 fallos |
+| `npm run doctor` | 70 OK, 0 avisos, 0 fallos |
+
+`npm run check` (batería completa con Brave/MCP) y `npm run vision:model`
+(consumo de cuota) quedan para el Tester; aquí no se declaran sus conteos.
+
+### Límites
+
+- No se modificó `opencode.json`, la lista de modelos ni los agentes.
+- Siguen vigentes los límites de la ronda 5: independencia de foco no
+  acreditable en Wayland, delegación `exam-operator → exam-vision` no probada
+  por un turno LLM extremo a extremo y causa raíz del fallo intermitente de
+  captura no determinada.
+- `README.md:230` conserva un conteo de aserciones antiguo; es una deriva de
+  documentación, no funcional, y queda pendiente de actualizar con los recibos
+  reales de la ronda.

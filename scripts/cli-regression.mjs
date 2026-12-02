@@ -40,8 +40,27 @@ try {
   check(withNotes.stdout.includes('pausa de 2 minutos'), 'el prompt conserva las instrucciones adicionales');
   for (const sample of [withNotes, run('resolve.sh', ['--current', '--auto', '--print-prompt'])]) {
     check(sample.status === 0 && sample.stdout.includes('vision-detect.sh --root'), 'el prompt exige detector acotado e inyección');
-    check(!sample.stdout.includes("browser_evaluate '() => window.__examVisionDetect()'"), 'el prompt rechaza la llamada visual antigua sin contenedor');
-    check(sample.stdout.includes('recommendedModel unknown') && sample.stdout.includes('detente sin adivinar'), 'el prompt detiene la inferencia visual sin evidencia');
+    check(
+      sample.stdout.includes('(root) => window.__examVisionDetect(root)'),
+      'el prompt prescribe el fallback con contenedor explícito',
+    );
+    check(
+      !/__examVisionDetect\s*\(\s*\)/.test(sample.stdout),
+      'el prompt rechaza cualquier llamada visual sin contenedor',
+    );
+    check(
+      sample.stdout.includes('recommendedModel unknown') && sample.stdout.includes('status ambiguous'),
+      'el prompt detiene la inferencia ante unknown o ambigüedad',
+    );
+    check(
+      sample.stdout.includes('frames inaccesibles'),
+      'el prompt ordena detenerse ante frames inaccesibles',
+    );
+    check(
+      sample.stdout.includes('--root "<selector del contenedor de la pregunta>"'),
+      'el prompt exige un selector explícito entre comillas tras --root',
+    );
+    check(sample.stdout.includes('detente sin adivinar'), 'el prompt prohíbe adivinar sin evidencia');
   }
   const withoutNotes = run('resolve.sh', ['--current', '--print-prompt']);
   check(withoutNotes.stdout.includes('pregúntalas al usuario'), 'sin notas el prompt pide preguntarlas');

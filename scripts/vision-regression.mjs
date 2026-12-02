@@ -1,7 +1,7 @@
 // Regresión de detección visual: imágenes reales, SVG, canvas, dinámicas,
 // decorativas, ilegibles, opciones con imagen y caché acotada.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ import {
   scrubVisionLog,
   sanitizeVisionEntry,
 } from './vision-cache.mjs';
-import { classifyModelResponse, extractText } from './vision-model-check.mjs';
+import { classifyModelResponse, extractText, findExecutable, resolveOpenCode } from './vision-model-check.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const simDir = join(root, 'simulators');
@@ -138,6 +138,21 @@ try {
   check(det.recommendedModel === 'visual', 'pregunta visual acotada por selector');
   check(det.relevant.every((c) => /q2/.test(c.selector)), 'la imagen se atribuye a la pregunta 2 y no a la 1', JSON.stringify(det.relevant.map((c) => c.selector)));
 
+  await page.goto(`${base}/iframe-anidado.html`);
+  det = await detectVisualContent(page, { root: '#q-anidada' });
+  check(det.recommendedModel === 'visual', 'la imagen de un iframe dentro del contenedor activa visión');
+  check(det.counts.relevant >= 1, 'el iframe anidado aporta elementos relevantes', String(det.counts.relevant));
+  const relevantKeys = new Set(det.relevant.map((c) => `${c.frame}|${c.selector}`));
+  check(
+    det.decorative.every((c) => !relevantKeys.has(`${c.frame}|${c.selector}`)),
+    'un elemento relevante del iframe no reaparece como decorativo',
+    JSON.stringify(det.decorative.map((c) => `${c.frame}|${c.selector}`)),
+  );
+  check(
+    det.decorative.every((c) => c.outsideScope !== true),
+    'no se marca como fuera de alcance nada del iframe ya analizado dentro del contenedor',
+  );
+
   await page.goto(`${base}/iframe-opaca.html`);
   det = await detectVisualContent(page);
   check(det.recommendedModel === 'unknown', 'un iframe aislado impide afirmar que la pregunta sea textual');
@@ -165,6 +180,36 @@ try {
     !classifyModelResponse({ status: 0, stdout: '{"type":"error","error":{"message":"rate limit"}}' }).ok,
     'un error del proveedor no acredita el modelo',
   );
+
+  const execRoot = mkdtempSync(join(tmpdir(), 'examresolve-exec-'));
+  try {
+    const binDir = join(execRoot, 'bin');
+    const emptyDir = join(execRoot, 'vacio');
+    mkdirSync(binDir);
+    mkdirSync(emptyDir);
+    const fake = join(binDir, 'opencode');
+    writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    check(
+      findExecutable('opencode', `${emptyDir}:${binDir}`) === fake,
+      'findExecutable resuelve opencode recorriendo PATH, no el CWD',
+    );
+    check(findExecutable('opencode', emptyDir) === null, 'findExecutable no inventa un binario ausente del PATH');
+    check(resolveOpenCode({ env: { PATH: binDir, OPENCODE_BIN: emptyDir } }) === null, 'OPENCODE_BIN rechaza un directorio aunque tenga permiso de ejecución');
+    check(
+      resolveOpenCode({ env: { PATH: binDir } }) === fake,
+      'resolveOpenCode prefiere el binario del PATH',
+    );
+    check(
+      resolveOpenCode({ env: { PATH: emptyDir, OPENCODE_BIN: fake } }) === fake,
+      'OPENCODE_BIN mantiene prioridad sobre PATH',
+    );
+    check(
+      resolveOpenCode({ env: { PATH: emptyDir } }) === null,
+      'resolveOpenCode devuelve null en vez de un nombre desnudo sin PATH ni HOME',
+    );
+  } finally {
+    rmSync(execRoot, { recursive: true, force: true });
+  }
 
   const logRoot = mkdtempSync(join(tmpdir(), 'examresolve-vision-log-'));
   try {

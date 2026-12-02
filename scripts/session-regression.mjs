@@ -9,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { requireBrave } from './brave-path.mjs';
 import { serveDir } from './test-server.mjs';
+import { VISUAL_DETECT_VERSION } from './vision-detect.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(root, 'scripts', 'brave-session.sh');
@@ -135,7 +136,7 @@ try {
   let detectorJson = {};
   try { detectorJson = JSON.parse(detector.stdout); } catch { detectorJson = {}; }
   check(
-    detector.status === 0 && detectorJson.version === 2 && detectorJson.recommendedModel === 'textual',
+    detector.status === 0 && detectorJson.version === VISUAL_DETECT_VERSION && detectorJson.recommendedModel === 'textual',
     'vision-detect.sh inyecta el detector en una pestaña ya abierta (--current)',
     (detector.stderr || detector.stdout || '').slice(-300),
   );

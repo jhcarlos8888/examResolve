@@ -15,7 +15,7 @@ export const VISUAL_PAGE_SCRIPT = readFileSync(
   'utf8',
 );
 
-export const VISUAL_DETECT_VERSION = 2;
+export const VISUAL_DETECT_VERSION = 3;
 
 /** @param {string} a @param {string} b */
 function sameOrigin(a, b) {

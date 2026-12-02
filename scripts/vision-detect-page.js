@@ -15,7 +15,7 @@
  */
 (function () {
   const w = /** @type {any} */ (window);
-  const VERSION = 2;
+  const VERSION = 3;
   if (typeof w.__examVisionDetect === 'function' && Number(w.__examVisionVersion || 0) >= VERSION) return;
   w.__examVisionVersion = VERSION;
 
@@ -464,16 +464,22 @@
 
     // Con un contenedor de pregunta explícito, lo visual del resto de la
     // página se reporta como decorativo/fuera de alcance: nunca se mezcla con
-    // la pregunta actual.
-    if (scopeRoot) {
+    // la pregunta actual. Las regiones que ya forman parte del ámbito (por
+    // ejemplo, el documento de un iframe dentro del contenedor) no se vuelven
+    // a barrer: sus elementos ya se clasificaron arriba y duplicarlos en
+    // `decorative` contaminaría los conteos y los motivos que recibe el agente.
+    // Si el ámbito es un documento completo (iframe indicado directamente) no
+    // hay «resto de la página» que separar y el barrido no aplica.
+    if (scopeRoot && scopeRoot.nodeType === 1) {
+      const scopeOwner = scopeRoot.ownerDocument;
+      const scopedDocs = new Set(regions.map((region) => region.doc));
       tree.regions.forEach((region) => {
-        if (scopeRoot.nodeType === 9 && region.doc === scopeRoot) return;
+        if (scopedDocs.has(region.doc) && region.doc !== scopeOwner) return;
         Array.prototype.forEach.call(
           region.scope.querySelectorAll('img, svg, canvas, object, embed, input[type="image"]'),
           (el) => {
             if (!isVisible(el)) return;
-            if (scopeRoot.nodeType === 1 && scopeRoot.contains(el)) return;
-            if (scopeRoot.nodeType === 9 && region.doc === el.ownerDocument) return;
+            if (scopeRoot.contains(el)) return;
             const outside = candidateFor(el, undefined, undefined, region.label);
             outside.isRelevant = false;
             outside.outsideScope = true;
