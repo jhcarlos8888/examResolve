@@ -268,3 +268,17 @@ Después inicia `./scripts/run.sh` y escribe `/resolver http://127.0.0.1:8765/in
 - El visor no permite hacer login, pulsar controles ni reanudar un examen manualmente; para eso usa el modo visible.
 
 Consulta la [licencia](LICENSE), las [capacidades Playwright](docs/capacidades-playwright.md) y el [historial de pruebas reales](docs/pruebas-reales.md).
+
+### Recuperación localizada de Playwright MCP (OpenCode 2.1.4)
+
+Si OpenCode indica `Connection closed: MCP server process exited` mientras Brave sigue activo,
+consulta `npm run mcp:status` y ejecuta `npm run mcp:recover` desde este proyecto.
+La recuperación usa la API experimental del OpenCode local para reconectar únicamente
+Playwright en esta ubicación; verifica el estado posterior y limita los intentos a dos.
+No recarga el servicio compartido, no cierra Brave, no cambia modelos ni permisos.
+`./scripts/run.sh` aplica esta comprobación al iniciar con el servicio compartido;
+las conexiones privadas o a servidores alternativos quedan fuera.
+Si el fallo sucede durante una sesión abierta, ejecuta manualmente `npm run mcp:recover`
+en otra terminal. No hay un supervisor continuo ni se repiten acciones del navegador.
+Si la API cambia o el estado no se recupera, el comando devuelve un error explícito.
+Prueba de regresión: `npm run test:mcp:health`.

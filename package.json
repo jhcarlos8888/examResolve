@@ -7,6 +7,9 @@
     "doctor": "./scripts/doctor.sh",
     "test": "node scripts/smoke.mjs",
     "test:browser": "node scripts/browser-regression.mjs",
+    "mcp:status": "node scripts/mcp-health.mjs status",
+    "mcp:recover": "node scripts/mcp-health.mjs recover",
+    "test:mcp:health": "node scripts/mcp-health-regression.mjs",
     "test:mcp": "node scripts/mcp-regression.mjs",
     "test:vision": "node scripts/vision-regression.mjs",
     "test:session": "node scripts/session-regression.mjs",
@@ -17,7 +20,7 @@
     "recon": "node scripts/recon.mjs",
     "vision:model": "node scripts/vision-model-check.mjs",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test && npm run test:browser && npm run test:mcp && npm run test:vision && npm run test:session && npm run test:cli"
+    "check": "npm run typecheck && npm test && npm run test:browser && npm run test:mcp && npm run test:mcp:health && npm run test:vision && npm run test:session && npm run test:cli"
   },
   "engines": {
     "node": ">=20"
