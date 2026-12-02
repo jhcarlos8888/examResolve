@@ -76,6 +76,35 @@ else
   bad "mcp.servers.playwright mal configurado (OpenCode V2)"
 fi
 
+if [[ -f scripts/playwright-mcp-brave.sh ]] && grep -Fq -- '--cdp-endpoint' scripts/playwright-mcp-brave.sh; then
+  pass "el MCP se conecta por CDP a una sesión Brave independiente"
+else
+  bad "el MCP no usa --cdp-endpoint (el navegador seguiría acoplado al MCP)"
+fi
+
+if [[ -f scripts/playwright-mcp-brave.sh ]] && grep -Fq 'PW_BROWSER_MODE:-visible' scripts/playwright-mcp-brave.sh; then
+  pass "Brave visible es el modo por defecto"
+else
+  bad "Brave visible no es el modo por defecto"
+fi
+
+if [[ -f .opencode/agents/exam-vision.md ]] && grep -Fq 'opencode/nemotron-3.5-super-vl-free' .opencode/agents/exam-vision.md; then
+  pass "modelo visual Nemotron VL configurado en exam-vision"
+else
+  bad "exam-vision no apunta a opencode/nemotron-3.5-super-vl-free"
+fi
+
+if node -e '
+  const p = JSON.parse(require("fs").readFileSync("package.json", "utf8"));
+  if (!p.scripts || !p.scripts["test:vision"] || !p.scripts["test:session"] || !p.scripts["test:cli"]) process.exit(1);
+  if (!p.engines || !p.engines.node) process.exit(1);
+  if (p.devDependencies?.["@playwright/mcp"] !== "0.0.83") process.exit(1);
+' 2>/dev/null; then
+  pass "package.json declara test:vision/test:session/test:cli, engines y MCP fijado"
+else
+  bad "package.json sin test:vision/test:session/engines"
+fi
+
 if [[ -f tsconfig.json ]]; then
   pass "tsconfig.json presente"
 else
@@ -99,10 +128,24 @@ if [[ -x node_modules/.bin/tsc ]]; then
 else
   bad "typescript ausente → ejecuta: npm install"
 fi
+if [[ -x node_modules/.bin/playwright-mcp ]]; then
+  if node -e '
+    const l = JSON.parse(require("fs").readFileSync("package-lock.json", "utf8"));
+    const e = l.packages?.["node_modules/@playwright/mcp"];
+    if (!e || e.version !== "0.0.83" || !e.integrity) process.exit(1);
+  ' 2>/dev/null; then
+    pass "@playwright/mcp 0.0.83 instalado con integridad en el lock"
+  else
+    bad "@playwright/mcp local no coincide con la version e integridad fijadas"
+  fi
+else
+  bad "@playwright/mcp local ausente → ejecuta: npm ci"
+fi
 
 echo
 echo "== Scripts del flujo =="
-for s in resolve.sh run.sh playwright-mcp-brave.sh doctor.sh install-browser.sh; do
+for s in resolve.sh run.sh playwright-mcp-brave.sh brave-session.sh doctor.sh install-browser.sh \
+         vision-detect.sh vision-log.sh pause.sh; do
   if [[ -f "scripts/$s" && -x "scripts/$s" ]]; then
     pass "scripts/$s (ejecutable)"
   elif [[ -f "scripts/$s" ]]; then
@@ -112,7 +155,10 @@ for s in resolve.sh run.sh playwright-mcp-brave.sh doctor.sh install-browser.sh;
   fi
 done
 
-for s in recon.mjs smoke.mjs watch-browser.mjs browser-regression.mjs mcp-regression.mjs; do
+for s in recon.mjs smoke.mjs watch-browser.mjs browser-regression.mjs mcp-regression.mjs \
+         vision-detect.mjs vision-detect-page.js vision-cache.mjs vision-regression.mjs \
+         session-regression.mjs vision-model-check.mjs test-server.mjs brave-path.mjs \
+         brave-proc.mjs cli-regression.mjs; do
   if [[ -f "scripts/$s" ]]; then
     pass "scripts/$s"
   else
@@ -120,7 +166,7 @@ for s in recon.mjs smoke.mjs watch-browser.mjs browser-regression.mjs mcp-regres
   fi
 done
 
-for js in scripts/*.mjs; do
+for js in scripts/*.mjs scripts/*.js; do
   if node --check "$js" 2>/dev/null; then
     pass "sintaxis OK: $js"
   else
@@ -163,10 +209,16 @@ for f in simulators/*.html; do
   [[ -e "$f" ]] || continue
   sims=$((sims+1))
 done
-if (( sims >= 4 )); then
-  pass "$sims simuladores locales para validar la cadena"
+if (( sims >= 6 )); then
+  pass "$sims simuladores locales para validar la cadena (incluye visual-examen.html)"
 else
-  bad "solo $sims simuladores (se esperan 4+)"
+  bad "solo $sims simuladores (se esperan 6+, incluido visual-examen.html)"
+fi
+
+if [[ -f simulators/visual-examen.html && -f simulators/assets/diagram.png && -f simulators/assets/photo.jpg ]]; then
+  pass "fixtures visuales reales (PNG/JPEG) presentes"
+else
+  bad "faltan fixtures visuales en simulators/assets/"
 fi
 
 if mkdir -p runtime/.doctor-test 2>/dev/null && rmdir runtime/.doctor-test 2>/dev/null; then
@@ -177,8 +229,12 @@ else
   bad "runtime/ no existe (créalo con mkdir -p runtime)"
 fi
 
-if pgrep -f "@playwright/mcp" >/dev/null 2>&1; then
-  soft "ya hay un servidor MCP playwright corriendo: el perfil de Brave está ocupado"
+if [[ -x scripts/brave-session.sh ]]; then
+  if scripts/brave-session.sh status >/dev/null 2>&1; then
+    pass "sesión Brave independiente activa: $(scripts/brave-session.sh status 2>/dev/null | head -c 240)"
+  else
+    soft "no hay sesión Brave activa; se creará al lanzar el MCP (visible por defecto)"
+  fi
 fi
 
 echo

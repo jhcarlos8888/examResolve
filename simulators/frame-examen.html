@@ -9,6 +9,7 @@
     .q{border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:18px}
     .option{display:block;margin:8px 0;padding:10px;border:1px solid #ddd;border-radius:8px;cursor:pointer}
     .option:hover{border-color:#888}
+    .figure{max-width:100%;border:1px solid #e5e7eb;border-radius:8px;margin:10px 0}
     button{padding:11px 18px;border:0;border-radius:10px;cursor:pointer;background:#2563eb;color:#fff;font-weight:600}
     #result{margin-top:16px;font-weight:700;color:#065f46}
     h2{margin-top:0}
@@ -24,7 +25,8 @@ const questions=[
   { q:'¿Qué modificador de acceso restringe la visibilidad a nivel de paquete en Java?',
     a:['public','protected','private','(sin modificador)'], c:3 },
   { q:'¿Cuál es la interfaz base de las colecciones en Java?',
-    a:['java.util.List','java.util.Collection','java.lang.Iterable','java.util.Set'], c:1 },
+    a:['java.util.List','java.util.Collection','java.lang.Iterable','java.util.Set'], c:1,
+    img:'assets/diagram.png', imgAlt:'Gráfico de barras: A vale 40, B vale 110 y C vale 70' },
   { q:'¿Qué hace @Autowired en Spring?',
     a:['Crea un bean nuevo','Inyecta dependencias','Publica un endpoint','Activa el modo debug'], c:1 },
   { q:'¿Qué método convierte un objeto a JSON en Spring MVC?',
@@ -35,6 +37,7 @@ let checked={};
 quiz.innerHTML=questions.map((item,i)=>`
   <div class="q">
     <p><strong>Pregunta ${i+1}:</strong> ${item.q}</p>
+    ${item.img ? `<img class="figure" src="${item.img}" alt="${item.imgAlt}">` : ''}
     ${item.a.map((x,j)=>`
       <label class="option">
         <input type="radio" name="q${i}" value="${j}"> ${String.fromCharCode(65+j)}) ${x}

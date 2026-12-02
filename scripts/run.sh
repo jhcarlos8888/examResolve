@@ -8,5 +8,6 @@ if ! command -v opencode >/dev/null 2>&1 && [[ -x "$HOME/.opencode/bin/opencode"
   export PATH="$HOME/.opencode/bin:$PATH"
 fi
 command -v opencode >/dev/null 2>&1 || { echo "[ERROR] OpenCode no está instalado." >&2; exit 1; }
-# La ventana es oculta por defecto; para hacer login: PW_BROWSER_MODE=visible ./scripts/run.sh
+# Por defecto la sesión Brave es visible, independiente y sobrevive al MCP.
+# Para trabajar sin ventana: PW_BROWSER_MODE=background ./scripts/run.sh
 exec opencode "$@"

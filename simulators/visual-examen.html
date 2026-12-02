@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador visual autorizado</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:900px;margin:0 auto;padding:0 20px 40px;line-height:1.5;background:#f6f7f9}
+    header{display:flex;align-items:center;gap:10px;padding:12px 0;color:#555}
+    header img{width:32px;height:32px}
+    .card{background:#fff;padding:28px;border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+    .question{display:none}
+    .question.active{display:block}
+    .option{display:block;margin:12px 0;padding:12px;border:1px solid #ddd;border-radius:10px;cursor:pointer}
+    .option img{width:72px;height:72px;vertical-align:middle;margin-right:10px}
+    .figure{max-width:100%;border:1px solid #e3e6ea;border-radius:8px;margin:10px 0;background:#fff}
+    button{padding:11px 18px;border:0;border-radius:10px;cursor:pointer;background:#1b64d8;color:#fff}
+    #result{margin-top:20px;font-weight:700}
+    .muted{color:#666}
+  </style>
+</head>
+<body>
+<header>
+  <img src="assets/logo.png" alt="" aria-hidden="true">
+  <span class="muted">Simulador visual local — práctica autorizada</span>
+</header>
+<div class="card">
+  <section class="question active" data-q="1">
+    <h2>Pregunta 1 de 9</h2>
+    <p>¿Qué etiqueta HTML describe una imagen?</p>
+    <label class="option"><input type="radio" name="q1" value="0"> A) &lt;img&gt;</label>
+    <label class="option"><input type="radio" name="q1" value="1"> B) &lt;image&gt;</label>
+    <label class="option"><input type="radio" name="q1" value="2"> C) &lt;picture&gt;</label>
+  </section>
+
+  <section class="question" data-q="2">
+    <h2>Pregunta 2 de 9</h2>
+    <p>¿Qué figura geométrica aparece en la fotografía?</p>
+    <picture>
+      <source srcset="assets/photo.jpg" type="image/jpeg">
+      <img class="figure" src="assets/photo.jpg" alt="Fotografía con un círculo amarillo sobre fondo azul">
+    </picture>
+    <label class="option"><input type="radio" name="q2" value="0"> A) Círculo</label>
+    <label class="option"><input type="radio" name="q2" value="1"> B) Cuadrado</label>
+    <label class="option"><input type="radio" name="q2" value="2"> C) Triángulo</label>
+  </section>
+
+  <section class="question" data-q="3">
+    <h2>Pregunta 3 de 9</h2>
+    <p>¿Qué barra es la más alta en el gráfico?</p>
+    <img class="figure" src="assets/diagram.png" alt="Gráfico de barras: A vale 40, B vale 110 y C vale 70">
+    <label class="option"><input type="radio" name="q3" value="0"> A) A</label>
+    <label class="option"><input type="radio" name="q3" value="1"> B) B</label>
+    <label class="option"><input type="radio" name="q3" value="2"> C) C</label>
+  </section>
+
+  <section class="question" data-q="4">
+    <h2>Pregunta 4 de 9</h2>
+    <p>¿Cuántos lados tiene el polígono del SVG?</p>
+    <svg class="figure" width="180" height="140" viewBox="0 0 180 140" role="img" aria-label="Triángulo azul">
+      <polygon points="90,10 170,120 10,120" fill="#2a67d9"></polygon>
+      <text x="75" y="105" fill="white" font-size="16">SVG</text>
+    </svg>
+    <label class="option"><input type="radio" name="q4" value="0"> A) 2</label>
+    <label class="option"><input type="radio" name="q4" value="1"> B) 3</label>
+    <label class="option"><input type="radio" name="q4" value="2"> C) 4</label>
+  </section>
+
+  <section class="question" data-q="5">
+    <h2>Pregunta 5 de 9</h2>
+    <p>¿De qué color es el cuadrado dibujado en el canvas?</p>
+    <canvas id="q5-canvas" class="figure" width="180" height="120" aria-label="Canvas con un cuadrado rojo"></canvas>
+    <label class="option"><input type="radio" name="q5" value="0"> A) Rojo</label>
+    <label class="option"><input type="radio" name="q5" value="1"> B) Verde</label>
+    <label class="option"><input type="radio" name="q5" value="2"> C) Azul</label>
+  </section>
+
+  <section class="question" data-q="6">
+    <h2>Pregunta 6 de 9</h2>
+    <p>¿Qué letra muestra la imagen después de un segundo?</p>
+    <img id="q6-dynamic" class="figure" src="assets/dynamic-a.png" data-dynamic="true" alt="Letra que cambia al cargar">
+    <label class="option"><input type="radio" name="q6" value="0"> A) A</label>
+    <label class="option"><input type="radio" name="q6" value="1"> B) B</label>
+    <label class="option"><input type="radio" name="q6" value="2"> C) C</label>
+  </section>
+
+  <section class="question" data-q="7">
+    <h2>Pregunta 7 de 9</h2>
+    <p>¿Cuál es la capital de Francia?</p>
+    <label class="option"><input type="radio" name="q7" value="0"> A) Madrid</label>
+    <label class="option"><input type="radio" name="q7" value="1"> B) París</label>
+    <label class="option"><input type="radio" name="q7" value="2"> C) Roma</label>
+  </section>
+
+  <section class="question" data-q="8">
+    <h2>Pregunta 8 de 9</h2>
+    <p>¿Cuál señal significa detenerse?</p>
+    <label class="option"><input type="radio" name="q8" value="0"> <img src="assets/sign-stop.png" alt="Señal de Stop"> A) Stop</label>
+    <label class="option"><input type="radio" name="q8" value="1"> <img src="assets/sign-yield.png" alt="Señal de ceda el paso"> B) Yield</label>
+  </section>
+
+  <section class="question" data-q="9">
+    <h2>Pregunta 9 de 9</h2>
+    <p>¿Qué número aparece en la imagen?</p>
+    <img class="figure" src="assets/illegible.png" alt="" data-exam-visual="illegible">
+    <label class="option"><input type="radio" name="q9" value="0"> A) 381</label>
+    <label class="option"><input type="radio" name="q9" value="1"> B) 831</label>
+    <label class="option"><input type="radio" name="q9" value="2"> C) 138</label>
+  </section>
+
+  <button id="next">Siguiente</button>
+  <div id="result"></div>
+</div>
+<script>
+const CORRECT = [0, 0, 1, 1, 0, 1, 1, 0, 1];
+const sections = [...document.querySelectorAll('.question')];
+let index = 0;
+let score = 0;
+const next = document.getElementById('next');
+const result = document.getElementById('result');
+
+// Canvas con un cuadrado rojo real (píxeles no uniformes).
+const canvas = document.getElementById('q5-canvas');
+const ctx = canvas.getContext('2d');
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.fillStyle = '#d22';
+ctx.fillRect(35, 25, 110, 70);
+
+// Imagen dinámica: cambia de A a B después de cargar.
+setTimeout(() => {
+  const dynamic = document.getElementById('q6-dynamic');
+  if (dynamic) dynamic.src = 'assets/dynamic-b.png';
+}, 500);
+
+function render() {
+  sections.forEach((section, i) => section.classList.toggle('active', i === index));
+  next.textContent = index === sections.length - 1 ? 'Finalizar' : 'Siguiente';
+  result.textContent = '';
+}
+
+next.addEventListener('click', () => {
+  const section = sections[index];
+  const checked = section.querySelector('input[type="radio"]:checked');
+  if (!checked) { result.textContent = 'Selecciona una respuesta.'; return; }
+  if (Number(checked.value) === CORRECT[index]) score += 1;
+  if (index === sections.length - 1) {
+    sections.forEach((s) => s.classList.remove('active'));
+    next.disabled = true;
+    result.textContent = 'Resultado: ' + score + '/' + sections.length;
+    return;
+  }
+  index += 1;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

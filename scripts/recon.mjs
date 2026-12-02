@@ -11,16 +11,11 @@
  *
  * Formato del archivo de URLs: una URL por línea; "#" comenta.
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { requireBrave } from './brave-path.mjs';
 
-const BRAVE = process.env.BRAVE_EXECUTABLE ||
-  ['/usr/bin/brave-browser-stable', '/usr/bin/brave-browser'].find(p => existsSync(p));
-
-if (!BRAVE) {
-  console.error('[ERROR] No encontré Brave. Define BRAVE_EXECUTABLE.');
-  process.exit(1);
-}
+const BRAVE = requireBrave();
 
 function parseArgs(argv) {
   const rest = argv.slice(2);

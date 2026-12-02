@@ -8,17 +8,25 @@
     "test": "node scripts/smoke.mjs",
     "test:browser": "node scripts/browser-regression.mjs",
     "test:mcp": "node scripts/mcp-regression.mjs",
+    "test:vision": "node scripts/vision-regression.mjs",
+    "test:session": "node scripts/session-regression.mjs",
+    "test:cli": "node scripts/cli-regression.mjs",
     "watch": "node scripts/watch-browser.mjs",
     "watch:open": "node scripts/watch-browser.mjs --open",
     "test:headed": "node scripts/smoke.mjs --headed",
     "recon": "node scripts/recon.mjs",
+    "vision:model": "node scripts/vision-model-check.mjs",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test && npm run test:browser && npm run test:mcp"
+    "check": "npm run typecheck && npm test && npm run test:browser && npm run test:mcp && npm run test:vision && npm run test:session && npm run test:cli"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "playwright-core": "^1.63.0"
   },
   "devDependencies": {
+    "@playwright/mcp": "0.0.83",
     "@types/node": "^24.0.0",
     "typescript": "^7.0.2",
     "typescript-language-server": "^6.0.1"

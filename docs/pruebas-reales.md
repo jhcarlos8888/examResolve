@@ -2523,3 +2523,109 @@ píxeles lógicos × escala HiDPI (1.25); hizo falta una iteración
   flujo estándar de V31/V32 en vez de manual por lección → ya validado como
   bucle en-página (V32) y de nuevo con 19/19 tarjetas (r10); incorporarlo al
   flujo automático de lecciones.
+
+## Ronda 3 (2026-12-02) — V96: sesión Brave independiente y detección visual
+
+Implementación verificada con **simuladores locales autorizados**. No se usaron
+exámenes académicos reales como entorno de prueba.
+
+### Qué cambió
+
+- `scripts/brave-session.sh` posee el ciclo de vida de Brave (`start|ensure|stop|status|endpoint`), con manifiesto `runtime/sessions/current.json`, perfil dedicado, CDP en loopback y `setsid` para sobrevivir al MCP y a OpenCode.
+- `scripts/playwright-mcp-brave.sh` se conecta con `--cdp-endpoint`; ya no lanza ni posee el navegador. Brave es visible por defecto; `--background` es explícito.
+- `resolve.sh` acepta `--notes "texto"`, `--print-prompt`, `--visible/--background` y arranca la sesión antes de OpenCode. La pregunta de instrucciones adicionales y la de ritmo V95 están en la skill.
+- `scripts/vision-detect-page.js` (init-script del MCP) + `vision-detect.mjs` clasifican `img`, `picture`, `svg`, `canvas`, `object/embed`, fondos CSS y opciones con imagen; descartan logos/avatares/iconos de header/nav/footer y detectan dinámicas e ilegibles. El agente decide `textual` vs `visual` con `recommendedModel`.
+- `scripts/vision-cache.mjs` ofrece caché acotada por SHA-256 y registro `runtime/vision-log.jsonl`, sin guardar imágenes.
+- `simulators/visual-examen.html` y `simulators/assets/` añaden PNG, JPEG, `<picture>`, SVG, canvas, imagen dinámica, decorativa, ilegible y opciones con imagen.
+
+### Evidencia ejecutada (2026-12-02)
+
+| Comando | Resultado real |
+| --- | --- |
+| `npm run typecheck` | exit 0 |
+| `npm test` | 59 OK, 0 fallos |
+| `npm run test:browser` | 7 OK, 0 fallos |
+| `npm run test:mcp` | 12 OK, 0 fallos (incluye Brave vivo tras matar el MCP) |
+| `npm run test:vision` | 28 OK, 0 fallos |
+| `npm run test:session` | 20 OK, 0 fallos (modo visible) |
+| `npm run check` | exit 0; 126 aserciones |
+| `npm run doctor` | 61 OK, 1 aviso (no había sesión activa), 0 fallos |
+| `npm run vision:model` | Nemotron VL recibió `diagram.png` y respondió: «Es un gráfico de barras verticales y la categoría B es la más alta, con un valor de 110.» |
+
+### Límites de esta evidencia
+
+- La sesión de escritorio es **Wayland**; `xwininfo` no ve la ventana nativa. La visibilidad se comprobó por CDP `Browser.getWindowBounds` (`windowState: normal`, 1120×700). En X11 el test además usa `xwininfo`/`xprop`.
+- La comprobación de foco con `xmessage` verifica que `document.hasFocus()` no cambia y que el click se aplica sin foco. No demuestra que el gestor de ventanas no eleve Brave una vez al abrirlo.
+- `vision:model` consume cuota real; por eso no forma parte de `npm run check`.
+- No se probaron plataformas educativas reales ni se eludió ningún control de integridad.
+
+## Ronda 4 (2026-12-02) — correcciones de la revisión
+
+Se corrigieron los defectos bloqueantes de la ronda anterior sobre simuladores
+locales autorizados. No se usaron exámenes académicos reales ni se modificó
+OpenCode Software Factory.
+
+### Qué cambió
+
+- **Detección visual:** `vision-detect-page.js` v2 recorre iframes same-origin
+  por `contentDocument`, reporta `frames.inaccessible` (cross-origin/aislados)
+  sin evadirlos y acota el inventario a la pregunta (`--root`/`scope`). Con
+  varias preguntas visibles devuelve `status: "ambiguous"` y
+  `questionSelectors`; sin contenedor reconocible baja la confianza textual de
+  0.9 a 0.7. Nunca devuelve `textual` con confianza alta si quedan frames sin
+  inspeccionar: devuelve `recommendedModel: "unknown"`.
+- **Pestaña precargada:** `scripts/vision-detect.sh` conecta por CDP e inyecta
+  (o actualiza por versión) el detector antes de invocarlo, así `--current`
+  funciona sobre una pestaña abierta antes del MCP. Probado en
+  `session-regression.mjs` con la pestaña cargada antes de cualquier
+  init-script.
+- **Modelo visual:** `vision-model-check.mjs` exige `part.text` del modelo; un
+  exit code 0 con stdout vacío o JSON sin texto falla. El registro
+  `vision-log.jsonl` aplica lista blanca de campos, redacta `ses_`/`msg_`/`prt_`
+  y guarda la ruta de imagen relativa; `vision-cache.mjs scrub` limpió las
+  entradas antiguas.
+- **Brave:** `umask 077` y perfil/sesiones en 700; `stop` verifica propietario,
+  `--user-data-dir`, ejecutable y hora de inicio antes de enviar señales y
+  rechaza PIDs ajenos; el fallo de arranque limpia el grupo de procesos para no
+  dejar huérfanos. `brave-path.mjs` busca en `PATH` los mismos nombres que el
+  shell.
+- **Dependencias:** `@playwright/mcp@0.0.83` queda como devDependency exacta con
+  `integrity` en `package-lock.json`; el wrapper usa
+  `node_modules/.bin/playwright-mcp`.
+- **Ritmo y registro sin aprobaciones extra:** `scripts/pause.sh N` y
+  `scripts/vision-log.sh` encapsulan `sleep` y `vision-cache.mjs log` bajo la
+  regla ya permitida `./scripts/*`, sin ampliar la política de seguridad.
+- **Pruebas:** nuevas suites/casos para iframe visual, iframe aislado, dos
+  preguntas visibles, selección por contenedor, pestaña precargada, rechazo de
+  PID ajeno, permisos del perfil, redacción del log y argumentos de `resolve.sh`
+  (`scripts/cli-regression.mjs`).
+
+### Evidencia ejecutada (2026-12-02, HEAD sin commitear)
+
+| Comando | Resultado real |
+| --- | --- |
+| `npm run typecheck` | exit 0 |
+| `npm test` | 59 OK, 0 fallos |
+| `npm run test:browser` | 7 OK, 0 fallos |
+| `npm run test:mcp` | 13 OK, 0 fallos (modo visible con DISPLAY) |
+| `npm run test:vision` | 52 OK, 0 fallos |
+| `npm run test:session` | 25 OK, 0 fallos (modo visible) |
+| `npm run test:cli` | 20 OK, 0 fallos |
+| `npm run check` | exit 0; 176 aserciones |
+| `npm run doctor` | 70 OK, 0 avisos, 0 fallos |
+| `npm run vision:model` | exit 0; Nemotron VL respondió «Es un gráfico de barras verticales titulado "Ventas por trimestre" y la barra más alta es la categoría B, con 110.» |
+| `opencode --help` | confirma que `--auto` y `--prompt` existen en OpenCode 2.1.4 |
+
+### Límites de esta evidencia
+
+- La sesión es **Wayland**: `xprop`/`xwininfo` solo verían XWayland. El test
+  declara la limitación y **no afirma** independencia de foco; en X11 exige que
+  otra ventana esté realmente activa antes de comparar. La ventana se verificó
+  por CDP (incluida restauración si el compositor la minimiza).
+- La delegación `exam-operator → exam-vision` está cubierta por la función de
+  detección, los simuladores y las instrucciones, pero no por un turno real de
+  LLM end-to-end.
+- `vision:model` consume cuota real; solo se ejecutó una vez en esta ronda.
+- Queda un directorio temporal `/tmp/examresolve-diag` de un diagnóstico manual
+  (sesión ya cerrada); no contiene procesos ni se pudo borrar por permisos del
+  entorno.

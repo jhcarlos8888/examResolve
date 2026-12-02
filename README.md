@@ -2,7 +2,7 @@
 
 Herramienta local para **prácticas, simulacros y pruebas de QA autorizadas**. OpenCode coordina preguntas de una página usando Brave y Playwright MCP: detecta el cuestionario, lee enunciados y opciones, propone respuestas, verifica que cada selección quedó registrada, avanza y deja un informe. No puede garantizar acertar cualquier examen.
 
-**Novedad principal:** el navegador trabaja **oculto por defecto**, sin quitar el foco a las otras aplicaciones. Puedes mirar una sesión activa desde un **visor privado de solo lectura** cuando lo necesites, sin traer Brave al frente.
+**Novedad principal:** Brave abre una **ventana real y visible por defecto**, pero la automatización va por CDP, así que **no depende del foco**. La sesión es independiente del MCP: puedes cerrar OpenCode y la ventana sigue abierta hasta que ejecutes `./scripts/brave-session.sh stop`. También puedes observarla sin ventana con el **visor privado de solo lectura** o lanzar un modo `--background` explícito.
 
 > Solo utiliza páginas que permitan este tipo de automatización. No intentes evitar proctoring, antibots, controles de acceso, restricciones de capturas o medidas de seguridad.
 
@@ -35,22 +35,37 @@ Se usa `playwright-core` para las pruebas y el MCP `@playwright/mcp@0.0.83` fija
 
 - **Semi (por defecto):** propone la respuesta y te pregunta antes de seleccionarla.
 - **Auto:** no pide confirmación por cada respuesta, pero conserva las comprobaciones y la política de ritmo de la skill.
+- Al empezar, el agente pregunta si hay **instrucciones adicionales** y el ritmo. Puedes adelantarlas con `--notes "texto"`.
 - Ambos modos verifican el estado real de la página antes de avanzar y se detienen ante contenido ilegible o controles del sitio.
-- Si necesitas iniciar sesión en la plataforma, usa el modo visible descrito más abajo.
+- Brave abre visible por defecto; si necesitas iniciar sesión, la ventana ya está disponible. Usa `--background` para trabajar sin ventana.
 
 También puedes entrar en OpenCode con `./scripts/run.sh` y escribir `/resolver URL --semi` o `/resolver --current --auto` dentro de OpenCode. El agente primero confirma que existe un examen y no inventa preguntas si está en otra página.
 
-## Navegador sin interrupciones
+## Navegador visible e independiente
 
-### Oculto de forma predeterminada
+### Ventana real por defecto
 
 ~~~bash
 ./scripts/resolve.sh https://ejemplo.org/simulacro --auto
 # Alternativa con interfaz OpenCode:
-PW_BROWSER_MODE=background ./scripts/run.sh
+./scripts/run.sh
 ~~~
 
-`scripts/playwright-mcp-brave.sh` lanza Brave con `--headless` de forma predeterminada y deja de forzar el display gráfico de Linux. Por ello las acciones del agente no deberían robar el foco de tus otras ventanas.
+`scripts/brave-session.sh` lanza Brave como proceso independiente (`setsid`), con perfil dedicado, CDP en loopback y manifiesto en `runtime/sessions/current.json`. `scripts/playwright-mcp-brave.sh` se conecta por `--cdp-endpoint`; cerrar el MCP u OpenCode **no** cierra la ventana. La automatización no requiere que la ventana tenga el foco: puedes cambiar a otra aplicación y el agente sigue trabajando. El gestor de ventanas puede elevar la ventana una vez al abrirla; no se promete "nunca roba el foco".
+
+~~~bash
+./scripts/brave-session.sh status   # PID, puerto y endpoint
+./scripts/brave-session.sh stop     # cierra SOLO esta sesión
+~~~
+
+Antes de abrir la ventana, la sesión limpia `browser.window_placement` del perfil dedicado si no hay otro PID usándolo (fix V93), para que una preferencia maximizada no tape la pantalla. No toca el perfil personal de Brave.
+
+### Sin ventana, si lo prefieres
+
+~~~bash
+./scripts/resolve.sh https://ejemplo.org/simulacro --auto --background
+PW_BROWSER_MODE=background ./scripts/run.sh
+~~~
 
 ### Visor en vivo, solo cuando quieras
 
@@ -72,15 +87,15 @@ Si el agente todavía no abrió Brave, el visor indica que está esperando la se
 
 **Seguridad del visor:** el servidor HTTP y CDP se limitan a `127.0.0.1`. El visor genera un token aleatorio por arranque, usa cabeceras sin caché y no guarda las imágenes capturadas. **No compartas el enlace con token** ni expongas el puerto CDP a otras máquinas; CDP por sí mismo otorga amplio acceso al navegador a procesos locales.
 
-### Modo visible para intervención humana
+### Cambiar de modo y perfil
 
 ~~~bash
-PW_BROWSER_MODE=visible ./scripts/run.sh
-# También:
-./scripts/resolve.sh https://ejemplo.org/simulacro --semi --visible
+PW_BROWSER_MODE=visible ./scripts/run.sh          # modo por defecto
+./scripts/resolve.sh https://ejemplo.org/simulacro --semi --background
+./scripts/brave-session.sh stop                    # cierra y permite empezar limpio
 ~~~
 
-La ventana visible puede recuperar el foco; úsala solo si necesitas interactuar o autenticarte manualmente. Cuando termines, **cierra la sesión que mantiene abierto el perfil** y vuelve al modo predeterminado. No es posible convertir en una ventana normal una instancia headless que ya está viva sin reiniciarla: para verla mientras trabaja usa el visor anterior.
+Un MCP ya arrancado conserva el endpoint de la sesión; si necesitas cambiar de modo, cierra la sesión con `brave-session.sh stop` y vuelve a lanzar. No se puede convertir en ventana visible una sesión headless ya viva: reiníciala. Para observarla sin ventana usa el visor.
 
 Brave usa un perfil persistente y separado del navegador personal: `runtime/brave-profile/`. Guarda cookies y sesiones autenticadas entre ejecuciones, pero no garantiza que una página exacta siga abierta tras un reinicio. **No abras dos instancias con el mismo perfil** y no elimines ese directorio sin saber que perderás tus sesiones.
 
@@ -95,7 +110,7 @@ OpenCode 2.x
                    │                    (OpenCode, modelo visual)
                    └── Captura del navegador vía Playwright MCP
                                    ↓
-              Brave dedicado (headless por defecto)
+              Brave dedicado (visible por defecto, sesión independiente)
                                    ↓
                  CDP localhost → visor opcional
 ~~~
@@ -115,10 +130,41 @@ La configuración está en `opencode.json` y las instrucciones de cada agente en
 El modelo visual gratuito identificado pertenece al catálogo público **OpenCode**, no al listado de modelos Go gratuitos. DeepSeek y GLM Go están sujetos a las condiciones del plan. Comprueba la disponibilidad actual con:
 
 ~~~bash
-~/.opencode/bin/opencode models
+/home/jcherre/.opencode/bin/opencode models
 ~~~
 
 En OpenCode 2.x, `opencode models opencode-go` es un comando **inválido**: `models` ya no acepta ese argumento. Para pruebas puntuales desde CLI, `opencode run --model proveedor/modelo "mensaje"` sí admite un modelo específico.
+
+### Detección visual automática
+
+Antes de leer las opciones, el agente ejecuta
+`./scripts/vision-detect.sh --root "<contenedor de la pregunta>"`. El script
+conecta por CDP, inyecta (o actualiza) el detector en la pestaña y en sus
+iframes same-origin y devuelve JSON. Por eso funciona también con `--current`
+sobre una pestaña cargada antes de arrancar el MCP. Sin shell puede usarse
+`browser_evaluate` con `(root) => window.__examVisionDetect(root)`; si la
+función no existe, el agente debe ejecutar el script, no continuar a ciegas.
+
+El resultado incluye `recommendedModel` (`textual`, `visual` o `unknown`),
+`status` (`ok`, `ambiguous`, `unknown`), `scope`, `questionSelectors`,
+`frames` (`inspected`/`inaccessible`), categorías (`image`, `svg`, `canvas`,
+`option-image`, `diagram`, `background`), elementos relevantes con `frame` y
+`selector`, decorativos descartados y avisos de imagen ilegible o dinámica.
+
+- `textual` → DeepSeek responde sin llamar al modelo visual.
+- `visual` → se delega a `exam-vision` con la pregunta y el `selector`.
+- `unknown` → hay frames inaccesibles o varias preguntas visibles: se acota el
+  contenedor; si el frame sigue inaccesible, R5 (no se adivina ni se evade el
+  aislamiento del navegador).
+- `declaredIllegible` o confianza baja → R5: no se adivina.
+- Los resultados se pueden cachear por hash de contenido con
+  `scripts/vision-cache.mjs`; no se guardan imágenes. El registro aplica lista
+  blanca de campos y redacta identificadores de sesión.
+
+Los simuladores `visual-examen.html` (PNG, JPEG, `<picture>`, SVG, canvas,
+dinámica, ilegible y opciones con imagen), `iframe-examen.html` (examen
+embebido), `dual-examen.html` (dos preguntas visibles) e `iframe-opaca.html`
+(iframe aislado) cubren los casos de regresión.
 
 ## Flujo operativo y estrategias
 
@@ -149,13 +195,18 @@ Las reglas específicas para Moodle, Dexway, Articulate Storyline, Clevry y NetA
 | `.opencode/skills/exam-resolver/references/` | Reglas y patrones de cada plataforma, audio y visión |
 | `.opencode/command/resolver.md` | Comando `/resolver` |
 | `AGENTS.md` | Instrucciones generales y límites operativos |
-| `scripts/playwright-mcp-brave.sh` | Inicio del MCP y selección headless/visible |
-| `scripts/playwright-mcp.config.json` | Configuración Brave y puerto CDP local |
+| `scripts/brave-session.sh` | Ciclo de vida de la sesión Brave independiente (`start|stop|status|ensure`) |
+| `scripts/playwright-mcp-brave.sh` | Conecta el MCP por CDP a la sesión existente |
+| `scripts/playwright-mcp.config.json` | Configuración del MCP; las opciones de ventana viven en `brave-session.sh` |
+| `scripts/vision-detect-page.js` y `vision-detect.mjs` | Inventario visual programático (imágenes, SVG, canvas, dinámicas, decorativas) |
+| `scripts/vision-cache.mjs` | Caché acotada por contenido y registro de análisis visual |
 | `scripts/watch-browser.mjs` y `monitor.html` | Visor privado de solo lectura |
 | `scripts/resolve.sh` y `scripts/run.sh` | Flujos de inicio |
-| `scripts/smoke.mjs` | Pruebas de los cinco simuladores |
+| `scripts/smoke.mjs` | Pruebas de los simuladores, incluido el visual |
 | `scripts/browser-regression.mjs` | Pruebas reales del visor, foco y conexión CDP |
-| `scripts/mcp-regression.mjs` | Prueba MCP real por JSON-RPC: navegación, DOM, snapshots y capturas |
+| `scripts/mcp-regression.mjs` | Prueba MCP real por JSON-RPC y persistencia del navegador |
+| `scripts/vision-regression.mjs` | Pruebas de detección visual y caché |
+| `scripts/session-regression.mjs` | Ventana visible, persistencia tras matar el MCP y foco ajeno |
 | `docs/capacidades-playwright.md` | Matriz detallada R1–R5 |
 | `docs/pruebas-reales.md` | Registro histórico de hallazgos y sesiones |
 | `docs/urls-recon*.txt` y `scripts/recon.mjs` | Reconocimiento estructural de páginas |
@@ -165,15 +216,18 @@ Las reglas específicas para Moodle, Dexway, Articulate Storyline, Clevry y NetA
 ## Diagnóstico y pruebas
 
 ~~~bash
-npm run doctor         # Revisa sistema, modelos configurados, archivos y MCP V2
+npm run doctor         # Revisa sistema, modelos configurados, archivos, MCP y sesión Brave
 npm run typecheck      # Comprobación TypeScript de scripts
-npm test               # 31 aserciones en 5 simuladores (Brave oculto)
-npm run test:browser   # 7 verificaciones: CDP, token, capturas y foco
-npm run test:mcp       # 6 verificaciones: MCP real, navegación, DOM e imágenes
-npm run check          # Typecheck y las tres baterías de pruebas
+npm test               # Simuladores textuales y visual (Brave headless)
+npm run test:browser   # CDP, token, capturas y foco
+npm run test:mcp       # MCP real y persistencia tras matar el MCP
+npm run test:vision    # Detección de imágenes, SVG, canvas, dinámicas y caché
+npm run test:session   # Ventana visible, persistencia y foco ajeno
+npm run vision:model   # Comprobación puntual de Nemotron VL con imagen real (consume cuota)
+npm run check          # Typecheck y todas las baterías locales
 ~~~
 
-**Qué cubren las pruebas:** radios, múltiples respuestas, selects, texto, iframes, SPA, conexiones CDP, capturas en vivo, foco y el protocolo MCP real conectado a un simulador local. Son 44 aserciones funcionales (31 + 7 + 6). **Qué NO cubren:** la exactitud de todos los modelos de IA, sus respuestas reales, las delegaciones en todas las plataformas ni los cambios de páginas ajenas. Probar primero con simuladores propios.
+**Qué cubren las pruebas:** radios, múltiples respuestas, selects, texto, iframes, SPA, imágenes raster, `<picture>`, SVG, canvas, imágenes dinámicas, decorativas e ilegibles, opciones con imagen, detección textual/visual, caché acotada, CDP, capturas en vivo, foco ajeno, ventana visible, persistencia tras matar el MCP y el protocolo MCP real. Son **126 aserciones funcionales** (59 + 7 + 12 + 28 + 20). **Qué NO cubren:** la exactitud de todos los modelos de IA, sus respuestas reales, las delegaciones en todas las plataformas ni los cambios de páginas ajenas. Probar primero con simuladores propios.
 
 Para una prueba manual local, ejecuta en otra terminal:
 
@@ -187,11 +241,13 @@ Después inicia `./scripts/run.sh` y escribe `/resolver http://127.0.0.1:8765/in
 
 **«opencode no encontrado»:** los scripts reconocen también `~/.opencode/bin/opencode`. Verifica con `~/.opencode/bin/opencode --version`.
 
-**«El navegador sigue poniéndose delante»:** confirma `PW_BROWSER_MODE=background`, cierra sesiones MCP antiguas que se iniciaron en visible y crea una sesión nueva. Las preferencias solo se aplican al arrancar el MCP.
+**«El navegador no aparece»:** ejecuta `./scripts/brave-session.sh status`. Si no hay sesión, `ensure` la crea al arrancar el MCP. Si no hay `DISPLAY`, usa `--background` o inicia una sesión gráfica. El modo se fija al crear la sesión; para cambiarlo, `./scripts/brave-session.sh stop` y vuelve a lanzar.
 
-**«El visor está esperando»:** el MCP aún no abrió Brave, tu sesión terminó o `BRAVE_AGENT_PROFILE` apunta a otro directorio. Inicia una acción de navegación del agente.
+**«La automatización se detuvo al cambiar de aplicación»:** no debería: las acciones van por CDP y no dependen del foco. Revisa que no hayas cerrado la sesión ni el MCP; `./scripts/brave-session.sh status` debe mostrar `running:true`.
 
-**«Perfil ocupado»:** cierra otra sesión del agente que use `runtime/brave-profile/`. No compartas el perfil entre dos servidores.
+**«El visor está esperando»:** la sesión Brave aún no se creó, terminó o `BRAVE_AGENT_PROFILE` apunta a otro directorio. Inicia una acción de navegación del agente o `./scripts/brave-session.sh ensure`.
+
+**«Perfil ocupado»:** cierra otra sesión del agente que use `runtime/brave-profile/`. No compartas el perfil entre dos servidores. `brave-session.sh` rechaza un perfil ocupado por otro PID en vez de matarlo.
 
 **«El modelo no ve las imágenes»:** comprueba la invocación de `exam-vision` y que `browser_take_screenshot` le entregue una captura como imagen. Consulta `references/audio-y-visual.md`. Sin imagen legible, reporta y detente.
 

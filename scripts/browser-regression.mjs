@@ -6,6 +6,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
+import { requireBrave } from './brave-path.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const profile = mkdtempSync(join(tmpdir(), 'examresolve-browser-test-'));
@@ -29,7 +30,7 @@ function waitForViewer(proc) {
 try {
   ctx = await chromium.launchPersistentContext(profile, {
     headless: true,
-    executablePath: process.env.BRAVE_EXECUTABLE || '/usr/bin/brave-browser',
+    executablePath: requireBrave(),
     args: ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'],
     viewport: { width: 1100, height: 750 }
   });

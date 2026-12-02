@@ -98,57 +98,51 @@ continúa. Nunca avances sin confirmación en modo `semi`.
 
 ### Ritmo: `--auto` NO es "velocidad máxima" (V88)
 
-**`--auto` = "sin confirmar cada respuesta", no "lo más rápido posible".**
-Si el usuario pide un ritmo — *"2 minutos entre preguntas"*, *"espera"*,
-*"párate en cada una"* — **se respeta aunque el modo sea `--auto`**. Pedido
-explícito de ritmo **manda sobre la eficiencia del agente**; un examen
-terminado en 5 minutos cuando pidieron pausas es un fallo, no un acierto.
+`--auto` significa "sin confirmar cada respuesta", **no** "lo más rápido
+posible". Un ritmo explícito del usuario manda sobre la eficiencia del agente.
 
-#### PREGUNTA DE RITMO OBLIGATORIA al inicio (V95) — ANTES de tocar el examen
+#### Preguntas obligatorias al inicio (V95) — ANTES del Paso 1
 
-**Antes del Paso 1 (detección), y sin importar que la entrada diga `--auto`,
-hay que preguntar SIEMPRE el ritmo con `question`** una sola vez. El motivo
-real: el usuario pidió "repartir el tiempo en una hora", pero esa instrucción
-llegó cuando ya iban 16 de 21 preguntas contestadas y ya no había vuelta atrás
-(un error del agente, no del usuario; r29/lectura-crítica).
+Aunque la entrada diga `--auto`, haz **dos** preguntas con `question`, una sola
+vez y con la **landing ya leída** (N de preguntas, límite, método; sin abrir
+páginas de preguntas):
 
-Cómo se hace (una sola pregunta, con la **landing ya leída**):
-
-1. Lee primero la landing: `N` de preguntas (navegateral/título), límite de
-   tiempo y método de calificación — **sin abrir ninguna página de preguntas**.
-2. Calcula el presupuesto: si el usuario pidió repartir el tiempo →
-   `pausa ≈ (tiempo_límite − margen_envío) / N`.
-3. Pregunta con `question`:
-
-   ```text
-   Este examen tiene N preguntas y un límite de X minutos.
-   Ritmo propuesto: <pausa> entre cada pregunta (≈ X min en total).
-   ¿Confirmas este ritmo o lo cambias?
-   ```
-
+1. **Instrucciones adicionales:** "¿Tienes instrucciones adicionales para este
+   examen?" Opciones: `No, continuar` / `Sí, las escribo` / `Usar las del prompt`.
+   Si el prompt trae `--notes`, muéstralas y pide confirmación.
+2. **Ritmo:** calcula `pausa ≈ (tiempo_límite − margen_envío) / N` y pregunta.
    Opciones: `Ritmo propuesto (Recommended)` / `Más lento` / `Más rápido` /
    `Sin pausas` / `Empezar`.
 
-4. **El ritmo elegido se aplica aunque el modo sea `--auto`** (pausas con
-   `shell sleep` entre respuestas). Nunca empieces a responder sin haber
-   cerrado esta pregunta — es lo que impide que un `--auto` se coma el
-   examen entero en 4 minutos.
-5. Si la entrada trae ya un ritmo explícito (*"pausa de 2 min"*), NO se
-   pregunta: se usa ese ritmo directamente (la pregunta solo es obligatoria
-   cuando **no** viene indicado).
+El ritmo elegido se aplica aunque el modo sea `--auto` (pausas con
+`./scripts/pause.sh N` entre respuestas). Si ya viene un ritmo explícito, no lo
+preguntes. En `semi`, la pausa no sustituye la confirmación con `question`.
 
 Cómo pausar sin timers (`execute` no tiene `setTimeout`, V86):
+`marcar → verificar (:checked) → ./scripts/pause.sh N → siguiente pregunta`,
+entre preguntas y comprobando que el total cabe en el límite.
 
-```text
-marcar → verificar (:checked) → shell `sleep 120` → siguiente pregunta
-```
+## Paso 0 — Inventario visual programático
 
-- Pausa **entre** preguntas, no solo entre páginas (si hay 2/página, dormir
-  tras cada una).
-- Comprueba que la pausa total cabe en el límite de tiempo del quiz antes de
-  empezar: `N` preguntas × pausa ≤ tiempo límite.
-- En `semi`, la pausa del usuario **no sustituye** la confirmación con
-  `question`: van los dos.
+Antes de leer opciones ejecuta `./scripts/vision-detect.sh --root "<contenedor
+de la pregunta>"`. Inyecta el detector en la pestaña y en sus iframes
+same-origin: sirve también con `--current` sobre una pestaña ya cargada.
+Alternativa: `browser_evaluate` con `(root) => window.__examVisionDetect(root)`;
+si la función no existe, ejecuta el script. Decide:
+
+- `recommendedModel: "textual"` → responde con DeepSeek; **no** llames a
+  `exam-vision`.
+- `recommendedModel: "visual"` → delega a `exam-vision` con pregunta, opciones
+  y el `selector` del elemento relevante; espera su respuesta.
+- `recommendedModel: "unknown"` → hay frames inaccesibles o varias preguntas
+  visibles. Usa `questionSelectors` para acotar; si el frame no es inspeccionable,
+  no sortees el aislamiento y aplica R5.
+- `declaredIllegible` o confianza baja → R5: no adivines.
+- `dynamic: true` → vuelve a inventariar tras la carga y captura el estado final.
+
+El inventario clasifica `img`, `picture`, `svg`, `canvas`, `object/embed`, fondos
+CSS y opciones con imagen dentro del contenedor; descarta logos/avatares/iconos
+de header/nav/footer. Detalle, caché y registro: `references/audio-y-visual.md`.
 
 ## Paso 1 — Detección: ¿esta página tiene un examen?
 

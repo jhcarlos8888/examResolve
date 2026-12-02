@@ -3,7 +3,7 @@
  * Smoke test de la cadena completa del agente resolutor.
  *
  * Levanta los simuladores locales en un servidor efímero, abre Brave headless
- * y resuelve cada simulador con los MISMOS primitivos que documenta la skill
+ * y resuelve cada simulador (incluido el visual) con los MISMOS primitivos que documenta la skill
  * (selectores del a11y tree, :checked, setter nativo + eventos, Roles ARIA,
  * travesía de iframes). Si un simulador deja de resolverse, el agente tampoco
  * podrá resolver un examen real: por eso esto es un test de regresión.
@@ -14,10 +14,11 @@
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { requireBrave } from './brave-path.mjs';
+import { detectVisualContent } from './vision-detect.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SIM = join(ROOT, 'simulators');
@@ -28,19 +29,14 @@ const MIME = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
 };
 
-const BRAVE =
-  process.env.BRAVE_EXECUTABLE ||
-  ['/usr/bin/brave-browser-stable', '/usr/bin/brave-browser', '/opt/brave.com/brave/brave-browser'].find((p) =>
-    existsSync(p),
-  );
-
-if (!BRAVE) {
-  console.error('[ERROR] No encontré Brave. Define BRAVE_EXECUTABLE.');
-  process.exit(1);
-}
+const BRAVE = requireBrave();
 
 /* ------------------------------------------------------------------ utils */
 
@@ -323,6 +319,87 @@ async function testIframeTraversal(page, base) {
   eq('puntuación final leída del frame', await resultOf(inner), '4/4');
 }
 
+async function testVisualFixtures(page, base) {
+  const name = 'visual-examen.html — detección de imágenes, SVG, canvas y selección de modelo';
+  console.log(`\n${name}`);
+  await page.goto(`${base}/visual-examen.html`);
+
+  const answerAndNext = async (idx, label) => {
+    const section = page.locator('.question.active');
+    await section.locator('input[type=radio]').nth(idx).click();
+    eq(`${label}: selección verificada`, await section.locator('input[type=radio]:checked').count(), 1);
+    await page.click('#next');
+  };
+
+  let det = await detectVisualContent(page);
+  eq('Q1 recomendación textual', det.recommendedModel, 'textual');
+  ok('Q1 no hay visual relevante', det.hasRelevantVisual === false, JSON.stringify(det.categories));
+  ok(
+    'Q1 logo decorativo descartado',
+    det.decorative.some((c) => /logo/i.test(`${c.fileName} ${c.selector}`)),
+    JSON.stringify(det.decorative.map((c) => c.fileName)),
+  );
+  await answerAndNext(0, 'Q1');
+
+  det = await detectVisualContent(page);
+  eq('Q2 recomendación visual (picture/raster)', det.recommendedModel, 'visual');
+  ok('Q2 imagen relevante', det.relevant.some((c) => c.category === 'image'), JSON.stringify(det.categories));
+  ok('Q2 picture contabilizado', det.counts.picture >= 1, String(det.counts.picture));
+  await answerAndNext(0, 'Q2');
+
+  det = await detectVisualContent(page);
+  ok(
+    'Q3 gráfico de barras relevante',
+    det.relevant.some((c) => /diagram/i.test(c.fileName)),
+    JSON.stringify(det.relevant.map((c) => c.fileName)),
+  );
+  await answerAndNext(1, 'Q3');
+
+  det = await detectVisualContent(page);
+  ok('Q4 SVG relevante', det.relevant.some((c) => c.category === 'svg'), JSON.stringify(det.categories));
+  await answerAndNext(1, 'Q4');
+
+  det = await detectVisualContent(page);
+  ok('Q5 canvas relevante', det.relevant.some((c) => c.category === 'canvas'), JSON.stringify(det.categories));
+  ok(
+    'Q5 canvas con píxeles dibujados',
+    det.relevant.some((c) => c.category === 'canvas' && c.canvasNonBlank === true),
+    JSON.stringify(det.relevant),
+  );
+  await answerAndNext(0, 'Q5');
+
+  await page.waitForTimeout(700);
+  det = await detectVisualContent(page);
+  ok(
+    'Q6 imagen dinámica detectada',
+    det.relevant.some((c) => c.dynamic === true) || det.counts.dynamic > 0,
+    JSON.stringify(det.dynamicSources),
+  );
+  await answerAndNext(1, 'Q6');
+
+  det = await detectVisualContent(page);
+  eq('Q7 recomendación textual pese al logo', det.recommendedModel, 'textual');
+  ok('Q7 logo decorativo descartado', det.counts.decorative >= 1, String(det.counts.decorative));
+  await answerAndNext(1, 'Q7');
+
+  det = await detectVisualContent(page);
+  ok('Q8 opciones con imagen', det.categories.includes('option-image'), JSON.stringify(det.categories));
+  ok(
+    'Q8 ambas opciones visuales relevantes',
+    det.relevant.filter((c) => c.category === 'option-image').length >= 2,
+    String(det.relevant.length),
+  );
+  await answerAndNext(0, 'Q8');
+
+  det = await detectVisualContent(page);
+  eq('Q9 recomienda visión', det.recommendedModel, 'visual');
+  ok('Q9 imagen marcada ilegible', det.relevant.some((c) => c.declaredIllegible), JSON.stringify(det.relevant));
+  ok('Q9 confianza baja', det.confidence <= 0.5, String(det.confidence));
+  await answerAndNext(1, 'Q9');
+
+  eq('puntuación final visual', await resultOf(page), '9/9');
+}
+
 /* ------------------------------------------------------------------- main */
 
 const { server, port } = await serve();
@@ -344,6 +421,7 @@ try {
   await testFrameSinglePage(page, base);
   await testIframeTraversal(page, base);
   await testHelpers(page, base);
+  await testVisualFixtures(page, base);
 } catch (e) {
   fail++;
   failures.push(`excepción no controlada: ${e && e.message ? e.message : e}`);

@@ -2,9 +2,31 @@
 
 Referencia operativa del agente: qué herramienta usar según el tipo de página y
 las protecciones que encuentre. El servidor se arranca con
-`scripts/playwright-mcp-brave.sh` (Brave + perfil persistente + todas las caps).
+`scripts/playwright-mcp-brave.sh`, que se conecta por `--cdp-endpoint` a la
+sesión Brave independiente creada por `scripts/brave-session.sh` (perfil
+persistente + todas las caps). La automatización no requiere que la ventana
+tenga el foco.
 
 Verificado por sonda stdio contra `@playwright/mcp@0.0.83`: **72 herramientas**.
+
+## Sesión Brave y detección visual
+
+- `brave-session.sh start|ensure|stop|status` posee el navegador. Matar el MCP
+  no cierra la ventana; `stop` cierra solo el PID del manifiesto
+  `runtime/sessions/current.json`.
+- El MCP se inicia con `--init-script scripts/vision-detect-page.js`, que solo
+  alcanza documentos nuevos. Para una pestaña ya abierta (`--current`) o un
+  examen embebido, `./scripts/vision-detect.sh --root "<contenedor>"` conecta
+  por CDP e **inyecta o actualiza** el detector en la pestaña y en sus iframes
+  same-origin. La alternativa `browser_evaluate` usa
+  `(root) => window.__examVisionDetect(root)` y exige que la función exista.
+- El inventario se acota al contenedor de la pregunta (`scope`); si hay varias
+  preguntas visibles devuelve `status: "ambiguous"` y `questionSelectors`.
+  Los iframes cross-origin o aislados se reportan en `frames.inaccessible` y
+  producen `recommendedModel: "unknown"`: no se intenta evadir el aislamiento.
+- `recommendedModel: "textual"` → no se invoca el modelo visual.
+  `recommendedModel: "visual"` → se delega a `exam-vision` con el `selector`.
+  `recommendedModel: "unknown"` → acotar el contenedor o aplicar R5.
 
 ## Caps activas
 
@@ -106,6 +128,9 @@ navegue:
 | **Clic devuelve `TimeoutError` o `Ref … not found`** | diagnóstico | **No reintentar a ciegas**: leer `location.href` primero (el clic navegó); un `ref` ya no sirve tras navegar → selector estable |
 | Se pierde la sesión del examen | storage + perfil | El perfil `runtime/brave-profile/` ya persiste cookies; `browser_cookie_list/set` para inspección/reparación |
 | Ventana de diálogo/alert del sitio | R1 | `browser_handle_dialog` |
+| **Pregunta con imagen, SVG o canvas** | R3 + visión | `./scripts/vision-detect.sh --root "<contenedor>"` (o `browser_evaluate` con `(root) => window.__examVisionDetect(root)`); si `recommendedModel=visual`, delegar a `exam-vision` con el `selector` |
+| **Imagen decorativa (logo/avatar/icono)** | R3 | El inventario la clasifica como decorativa; no se captura ni se envía al modelo visual |
+| **Imagen dinámica o canvas** | R3 + espera | Re-inventariar tras la carga; capturar el estado final y verificar el resultado |
 | **Preguntas con audio / listening** | R3 → R5 | Buscar transcript (toggle "Show transcript", `[class*=transcript]`, `<track>`, `data-transcript`); si es TTS, envolver `speechSynthesis.speak` antes de reproducir para capturar el texto; sin transcript → **R5** (nunca adivinar) |
 | Página que rechaza automatización o capturas | R5 | Reportar el obstáculo y detenerse (ver Límites) |
 

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dos preguntas visibles</title>
+  <style>
+    body{font-family:system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 20px;line-height:1.5;background:#f6f7f9}
+    .q{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px;margin-bottom:18px}
+    .q h2{margin-top:0}
+    .option{display:block;margin:8px 0;padding:10px;border:1px solid #ddd;border-radius:8px;cursor:pointer}
+    .figure{max-width:100%;border:1px solid #e3e6ea;border-radius:8px;margin:10px 0}
+  </style>
+</head>
+<body>
+  <!-- Simulador local autorizado: dos ejercicios visibles a la vez. El
+       detector debe acotar el inventario al contenedor indicado y no
+       atribuir la imagen de una pregunta a la otra. -->
+  <section class="q" id="q1">
+    <h2>Pregunta 1 (textual)</h2>
+    <p>¿Qué palabra clave declara una constante en JavaScript?</p>
+    <label class="option"><input type="radio" name="q1" value="0"> A) var</label>
+    <label class="option"><input type="radio" name="q1" value="1"> B) const</label>
+    <label class="option"><input type="radio" name="q1" value="2"> C) final</label>
+  </section>
+
+  <section class="q" id="q2">
+    <h2>Pregunta 2 (visual)</h2>
+    <p>¿Qué barra es la más alta en el gráfico?</p>
+    <img class="figure" src="assets/diagram.png" alt="Gráfico de barras: A vale 40, B vale 110 y C vale 70">
+    <label class="option"><input type="radio" name="q2" value="0"> A) A</label>
+    <label class="option"><input type="radio" name="q2" value="1"> B) B</label>
+    <label class="option"><input type="radio" name="q2" value="2"> C) C</label>
+  </section>
+</body>
+</html>
